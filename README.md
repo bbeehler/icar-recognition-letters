@@ -52,7 +52,7 @@ The certificate is modelled on the Gold Class plaque: a black frame around a bru
 
 The letter follows the official templates (SharePoint › Plaques › Letter templates › Final Version): store name and address, date, "Dear …", the official text, and Scott Sinclair's sign-off, on I-CAR Canada letterhead.
 
-**Missing artwork:** the design system only has the French *Catégorie Or Aluminium* logo. Add the English file at `assets/cert/gold-class-aluminum-en.png` (transparent PNG, about 640px tall). Until then, English Aluminum certificates use the French logo.
+**Missing artwork:** the design system only has the French *Catégorie Or Aluminium* logo. English Aluminum certificates and letters therefore use the English Gold Class logo with an “ALUMINUM” line under it; the French logo is never used in English. When the official English Aluminum file is available, add it at `assets/cert/gold-class-aluminum-en.png` (transparent PNG, about 640px tall) and it is used automatically.
 
 ## Branding
 

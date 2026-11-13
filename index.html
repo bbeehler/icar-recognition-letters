@@ -208,13 +208,19 @@ const ASSET = {
   fontBold: 'assets/fonts/BarlowCondensed-700.ttf',
   fontSemi: 'assets/fonts/BarlowCondensed-600.ttf'
 };
-// Recognition logo for a record: Gold Class – Aluminum shops get the Aluminum mark. Until the English
-// Aluminum artwork is added at assets/cert/gold-class-aluminum-en.png, the French file is used.
+// Recognition logo for a record, always in the record's language. Gold Class – Aluminum shops get the
+// Aluminum mark. English Aluminum artwork isn't in the design system yet: until it is added at
+// assets/cert/gold-class-aluminum-en.png, English uses the English Gold Class logo with an "ALUMINUM" line
+// under it (see needsAluLabel). The French Aluminium logo is never used for English.
 function recogLogo(L, lang, size = 'web') {
-  if (L.aluminum) return [ASSET.aluminum[lang], ASSET.aluminum.fr];
-  return [size === 'cert' ? ASSET.cert.gold_class[lang] : ASSET.gold_class[lang]];
+  const gold = size === 'cert' ? ASSET.cert.gold_class[lang] : ASSET.gold_class[lang];
+  if (L.aluminum) return lang === 'fr' ? [ASSET.aluminum.fr, gold] : [ASSET.aluminum.en, gold];
+  return [gold];
 }
-async function firstImg(srcs) { for (const s of srcs) { const d = await imgData(s); if (d) return d; } return null; }
+const needsAluLabel = (L, src) => !!L.aluminum && !/alumin/i.test(src || '');
+const IMG_HIT = {};
+async function firstImg(srcs) { for (const s of srcs) { const d = await imgData(s); if (d) { IMG_HIT[d.length + ':' + d.slice(-40)] = s; return d; } } return null; }
+const imgSrcOf = d => (d ? IMG_HIT[d.length + ':' + d.slice(-40)] : '');
 
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 const app = document.getElementById('app');
@@ -295,7 +301,11 @@ async function buildLetterPdf(L, content, opts = {}) {
   const [logo, prog, sig] = await Promise.all([imgData(ASSET.logoPng), firstImg(recogLogo(L, lang)), imgData(S.signature_data)]);
   const header = async () => {
     if (logo) { const d = await imgDims(logo); const w = 92, h = w * d.h / d.w; doc.addImage(logo, 'PNG', M, 44, w, h, 'icar-logo', 'FAST'); }   // 1.28in letterhead logo
-    if (prog) { const d = await imgDims(prog); const h = 64, w = h * d.w / d.h; doc.addImage(prog, 'PNG', W - M - w, 34, w, h, 'prog-logo', 'FAST'); } // recognition logo, 0.9in tall
+    if (prog) {
+      const lab = needsAluLabel(L, imgSrcOf(prog)), d = await imgDims(prog), h = lab ? 56 : 64, w = h * d.w / d.h;
+      doc.addImage(prog, 'PNG', W - M - w, 30, w, h, 'prog-logo', 'FAST');   // recognition logo, 0.9in tall
+      if (lab) { doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(163, 144, 83); doc.text(lang === 'fr' ? 'ALUMINIUM' : 'ALUMINUM', W - M - w / 2, 30 + h + 9, { align: 'center', charSpace: 1 }); }
+    }
     doc.setDrawColor(...BLUE); doc.setLineWidth(1); doc.line(M, 112, W - M, 112);
   };
   const footer = (page, pages) => {
@@ -396,7 +406,9 @@ async function drawCertificate(doc, L) {
   const name = String(L.name || '').toUpperCase();
   const W = 612, H = 792, cx = W / 2, P = plaqueFace(doc, W, H);
   let y = 74;
-  if (mark) { const d = await imgDims(mark); const h = 318, w = h * d.w / d.h; doc.addImage(mark, 'PNG', cx - w / 2, y, w, h, 'cert-mark', 'FAST'); y += h; }
+  const aluLabel = needsAluLabel(L, imgSrcOf(mark));
+  if (mark) { const d = await imgDims(mark); const h = aluLabel ? 290 : 318, w = h * d.w / d.h; doc.addImage(mark, 'PNG', cx - w / 2, y, w, h, 'cert-mark', 'FAST'); y += h; }
+  if (aluLabel) { y += 30; doc.setFont(...F.bold); doc.setFontSize(30); doc.setTextColor(163, 144, 83); centered(doc, lang === 'fr' ? 'ALUMINIUM' : 'ALUMINUM', cx, y, 3); y -= 2; }
   y += 34; doc.setFont(...F.semi); doc.setFontSize(11); doc.setTextColor(70, 73, 78); centered(doc, T.presented, cx, y, 1.6);
   doc.setFont(...F.bold); doc.setTextColor(22, 22, 24); const lines = fitLines(doc, name, P.w - 70, 54, 32);
   y += lines.length > 1 ? 44 : 52; for (const l of lines) { centered(doc, l, cx, y); y += doc.getFontSize() * 0.98; }
@@ -548,7 +560,7 @@ async function submitRequest(e) {
 async function downloadLetter(r) { const doc = await buildLetterPdf(r, CONTENT); doc.save(letterFilename(r)); }
 
 function renderReady() {
-  const t = T[LANG], r = PUB.result, logos = recogLogo(r, LANG);
+  const t = T[LANG], r = PUB.result, rl = r.language === 'fr' ? 'fr' : 'en', logos = recogLogo(r, rl);
   app.innerHTML = pubShell(`
     <div class="panel">
       <div class="ready"><img src="${logos[0]}" onerror="this.onerror=null;this.src='${logos.slice(-1)[0]}'" alt="${r.aluminum ? 'Gold Class® – Aluminum' : 'Gold Class®'}">
